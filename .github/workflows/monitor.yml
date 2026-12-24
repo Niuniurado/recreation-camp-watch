@@ -1,0 +1,75 @@
+name: CampWatch Monitor
+
+on:
+  schedule:
+    # 公开仓库额度无上限，可改为 */5 * * * *（每5分钟）
+    # 私有仓库每月免费 2000 分钟，建议改为 */30 * * * *（每30分钟）
+    - cron: '*/10 * * * *'
+  workflow_dispatch:
+    inputs:
+      test_email:
+        description: '仅发送一封测试邮件（验证邮箱配置）'
+        required: false
+        type: boolean
+        default: false
+      ignore_dedup:
+        description: '忽略冷却去重，重新提醒当前所有空位'
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: campwatch-monitor
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Run test email
+        if: ${{ inputs.test_email == true }}
+        env:
+          SMTP_HOST: ${{ secrets.SMTP_HOST }}
+          SMTP_PORT: ${{ secrets.SMTP_PORT }}
+          SMTP_USER: ${{ secrets.SMTP_USER }}
+          SMTP_PASS: ${{ secrets.SMTP_PASS }}
+          EMAIL_TO: ${{ secrets.EMAIL_TO }}
+        run: python3 monitor.py --test-email
+
+      - name: Run availability monitor
+        if: ${{ inputs.test_email != true }}
+        env:
+          SMTP_HOST: ${{ secrets.SMTP_HOST }}
+          SMTP_PORT: ${{ secrets.SMTP_PORT }}
+          SMTP_USER: ${{ secrets.SMTP_USER }}
+          SMTP_PASS: ${{ secrets.SMTP_PASS }}
+          EMAIL_TO: ${{ secrets.EMAIL_TO }}
+        run: |
+          if [ "${{ inputs.ignore_dedup }}" = "true" ]; then
+            python3 monitor.py --ignore-dedup
+          else
+            python3 monitor.py
+          fi
+
+      - name: Save monitor state
+        if: ${{ inputs.test_email != true }}
+        run: |
+          if [ -n "$(git status --porcelain state/)" ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add state/
+            git commit -m "chore: update monitor state [skip ci]"
+            git push
+          fi

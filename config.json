@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "timezone": "America/Los_Angeles",
+  "cooldown_minutes": 180,
+  "max_matches_per_email": 25,
+  "watches": [
+    {
+      "id": "yosemite-valley-default",
+      "name": "优胜美地山谷 · 任意周末2晚",
+      "enabled": false,
+      "campgrounds": [
+        { "id": "232447", "name": "Upper Pines Campground" },
+        { "id": "232450", "name": "Lower Pines Campground" },
+        { "id": "232449", "name": "North Pines Campground" }
+      ],
+      "start_date": "2027-06-01",
+      "end_date": "2027-08-31",
+      "nights": 2,
+      "checkin_days": [4, 5],
+      "equipment": "any",
+      "exclude_accessible": false,
+      "exclude_group": true,
+      "exclude_walkup": true,
+      "exclude_management": true,
+      "loops": [],
+      "specific_sites": [],
+      "specific_campsite_ids": []
+    }
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "name": "CampWatch 营地余位监控",
+  "short_name": "CampWatch",
+  "description": "Recreation.gov 营地余位监控与邮件提醒控制面板",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#F5F4F0",
+  "theme_color": "#1F4E3D",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CampWatch · 营地余位监控</title>
+  <meta name="description" content="可视化管理 Recreation.gov 营地余位监控任务，一键切换营地和日期，发现空位邮件直达具体营位预约页。">
+  <meta name="theme-color" content="#1F4E3D">
+  <link rel="icon" type="image/svg+xml" href="./icon.svg">
+  <link rel="manifest" href="./manifest.json">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <img src="./icon.svg" alt="CampWatch" class="brand-icon">
+        <div class="brand-text">
+          <h1>CampWatch</h1>
+          <p class="brand-subtitle">Recreation.gov 营地余位监控</p>
+        </div>
+      </div>
+      <button id="connectBtn" class="sync-btn" type="button">
+        <span class="status-dot"></span>
+        <span id="connectBtnText">连接 GitHub</span>
+      </button>
+    </header>
+
+    <nav class="tabs" role="tablist" aria-label="主导航">
+      <button class="tab-btn active" type="button" role="tab" aria-selected="true" data-tab="watches">监控任务</button>
+      <button class="tab-btn" type="button" role="tab" aria-selected="false" data-tab="campgrounds">营地库</button>
+      <button class="tab-btn" type="button" role="tab" aria-selected="false" data-tab="status">运行与设置</button>
+    </nav>
+
+    <!-- Tab 1: Watches -->
+    <section id="tab-watches" class="tab-panel active" role="tabpanel">
+      <div id="syncBanner" class="status-banner notice">
+        <div class="status-banner-main">
+          <strong>当前为本地预览模式</strong>
+          <span class="status-meta">连接你的 GitHub 仓库后，点保存就能直接同步到后台定时监控（手机上也像 App 一样方便）。</span>
+        </div>
+        <button id="bannerConnectBtn" class="btn btn-secondary btn-sm" type="button">立即连接</button>
+      </div>
+
+      <div class="section-head">
+        <div>
+          <h2>我的监控任务</h2>
+          <p>默认监控<strong>整个营地</strong>；一旦放出空位，邮件会附带<strong>该具体营位</strong>的直达链接。</p>
+        </div>
+        <button id="addWatchBtn" class="btn btn-primary btn-sm" type="button">+ 新建任务</button>
+      </div>
+
+      <div id="watchList" class="watch-list"></div>
+    </section>
+
+    <!-- Tab 2: Campground Library -->
+    <section id="tab-campgrounds" class="tab-panel" role="tabpanel">
+      <div class="card" style="margin-bottom:16px;">
+        <div class="field">
+          <label class="field-label" for="customCgInput">添加任意 Recreation.gov 营地</label>
+          <p class="helper-text" style="margin-top:0;margin-bottom:8px;">
+            直接粘贴营地网址（如 <span class="mono">https://www.recreation.gov/camping/campgrounds/232447</span>）或数字 ID 即可。
+          </p>
+          <div class="inline-add">
+            <input id="customCgInput" class="input" type="text" placeholder="营地链接或 ID（例如 232447）">
+            <input id="customCgName" class="input" type="text" placeholder="备注名称（选填）">
+            <button id="addCustomCgBtn" class="btn btn-primary" type="button">添加</button>
+          </div>
+          <p class="helper-text">
+            不知道营地 ID？<a href="https://www.recreation.gov/search?q=campground&entity_type=campground" target="_blank" rel="noopener noreferrer" class="cg-link" style="color:var(--pine);font-weight:600;">去 Recreation.gov 搜索营地 →</a>，复制浏览器地址栏链接贴到上面就行。
+          </p>
+        </div>
+      </div>
+
+      <div class="section-head">
+        <div>
+          <h2>优胜美地常用营地预设</h2>
+          <p>点「加入监控」即可快速添加到你的任务中，也可以在任意任务里多选。</p>
+        </div>
+      </div>
+      <div id="campgroundGrid" class="cg-grid"></div>
+    </section>
+
+    <!-- Tab 3: Status & Settings -->
+    <section id="tab-status" class="tab-panel" role="tabpanel">
+      <div class="card" style="margin-bottom:16px;">
+        <div class="section-head" style="margin-top:0;">
+          <div>
+            <h2>最近运行状态</h2>
+            <p id="lastRunTime">尚未读取到运行记录</p>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button id="runNowBtn" class="btn btn-primary btn-sm" type="button">立即扫描一次</button>
+            <button id="testEmailBtn" class="btn btn-secondary btn-sm" type="button">发送测试邮件</button>
+          </div>
+        </div>
+        <div id="lastRunStats" class="grid-2" style="margin-bottom:14px;"></div>
+        <div id="recentMatchesBox"></div>
+      </div>
+
+      <div class="card" style="margin-bottom:16px;">
+        <h2 style="margin:0 0 12px;font-size:16px;">提醒参数</h2>
+        <div class="grid-2">
+          <div class="field">
+            <label class="field-label" for="cooldownInput">同一空位重复提醒冷却（分钟）</label>
+            <input id="cooldownInput" class="input" type="number" min="10" max="1440" step="10">
+            <p class="helper-text">默认 180 分钟，避免同一个退订空位一直重复发邮件。</p>
+          </div>
+          <div class="field">
+            <label class="field-label" for="maxEmailInput">单封邮件最多展示条数</label>
+            <input id="maxEmailInput" class="input" type="number" min="5" max="100" step="5">
+          </div>
+        </div>
+        <div class="field" style="margin-top:12px;">
+          <label class="field-label" for="timezoneSelect">时间显示时区</label>
+          <select id="timezoneSelect" class="select">
+            <option value="America/Los_Angeles">美西时间 (America/Los_Angeles · 优胜美地)</option>
+            <option value="America/Denver">美中山地 (America/Denver)</option>
+            <option value="America/Chicago">美中时间 (America/Chicago)</option>
+            <option value="America/New_York">美东时间 (America/New_York)</option>
+            <option value="Asia/Shanghai">北京时间 (Asia/Shanghai)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2 style="margin:0 0 6px;font-size:16px;">配置备份与手动同步</h2>
+        <p class="helper-text" style="margin-bottom:12px;">
+          如果你不想填 GitHub Token，也可以点这里复制或下载 <span class="mono">config.json</span> 手动上传。邮箱密码永远只保存在 GitHub Secrets 中，不会出现在这里。
+        </p>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button id="copyConfigBtn" class="btn btn-secondary btn-sm" type="button">复制 config.json</button>
+          <button id="downloadConfigBtn" class="btn btn-secondary btn-sm" type="button">下载 config.json</button>
+          <button id="refreshRepoBtn" class="btn btn-ghost btn-sm" type="button">从 GitHub 重新拉取</button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- Sticky save bar -->
+  <div id="saveBar" class="save-bar">
+    <div class="save-bar-inner">
+      <div class="save-bar-text" id="saveBarText">有未保存的改动</div>
+      <div class="save-bar-actions">
+        <button id="discardBtn" class="btn btn-secondary btn-sm" type="button">还原</button>
+        <button id="saveBtn" class="btn btn-primary btn-sm" type="button">保存配置</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- GitHub Connection Modal -->
+  <div id="connectModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="connectModalTitle">
+    <div class="modal">
+      <h2 id="connectModalTitle">连接 GitHub 仓库</h2>
+      <p class="modal-sub">
+        Token 只保存在你当前手机/电脑浏览器本地，仅用于直接读写你自己的 <span class="mono">config.json</span> 和触发扫描，不会发给任何第三方。
+      </p>
+      <div class="field">
+        <label class="field-label" for="ghOwnerInput">GitHub 用户名（Owner）</label>
+        <input id="ghOwnerInput" class="input mono" type="text" placeholder="例如 yourname">
+      </div>
+      <div class="field">
+        <label class="field-label" for="ghRepoInput">仓库名称（Repo）</label>
+        <input id="ghRepoInput" class="input mono" type="text" placeholder="例如 recreation-camp-watch">
+      </div>
+      <div class="field">
+        <label class="field-label" for="ghBranchInput">分支（Branch）</label>
+        <input id="ghBranchInput" class="input mono" type="text" value="main">
+      </div>
+      <div class="field">
+        <label class="field-label" for="ghTokenInput">Fine-grained Token（需该仓库 Contents 读写权限）</label>
+        <input id="ghTokenInput" class="input mono" type="password" placeholder="github_pat_...">
+        <p class="helper-text">
+          若还想在页面里点「立即扫描一次 / 发送测试邮件」，再额外勾选该仓库的 <strong>Actions: Read and write</strong> 权限即可。
+        </p>
+      </div>
+      <div class="modal-actions">
+        <button id="disconnectGhBtn" class="btn btn-danger-ghost" type="button" style="margin-right:auto;display:none;">断开连接</button>
+        <button id="cancelConnectBtn" class="btn btn-secondary" type="button">取消</button>
+        <button id="saveConnectBtn" class="btn btn-primary" type="button">连接并同步</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Campground Picker Modal -->
+  <div id="pickerModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="pickerModalTitle">
+    <div class="modal">
+      <h2 id="pickerModalTitle">选择要监控的营地</h2>
+      <p class="modal-sub">勾选一个或多个营地，默认监控它们的<strong>全部营位</strong>。</p>
+      <div id="pickerList" class="picker-list"></div>
+      <hr class="divider">
+      <div class="field" style="margin-bottom:0;">
+        <label class="field-label" for="pickerCustomInput">或直接粘贴任意营地链接 / ID</label>
+        <div class="inline-add" style="margin-top:0;">
+          <input id="pickerCustomInput" class="input" type="text" placeholder="recreation.gov/camping/campgrounds/xxxxxx">
+          <button id="pickerAddCustomBtn" class="btn btn-secondary btn-sm" type="button">添加并选中</button>
+        </div>
+      </div>
+      <div class="modal-actions">
+        <button id="closePickerBtn" class="btn btn-primary" type="button">完成</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script src="./app.js"></script>
+</body>
+</html>
